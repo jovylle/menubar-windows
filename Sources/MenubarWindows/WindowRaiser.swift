@@ -2,7 +2,8 @@
 // Window actions: raise (bring forward and activate its app), close and minimize.
 //
 // Gotchas:
-// - AXFrontmost on the app element is what makes the switch reliable from a background app.
+// - AXFrontmost and activateAllWindows raise every window of the app on every screen, so they are only a
+//   fallback. Raise the one window, then activate() (no options), so other screens' windows stay put.
 // - AXRaise alone does not always move focus to the owning app, so the app is activated too.
 // - activate(options: [.activateIgnoringOtherApps]) is deprecated on macOS 14+, so the newer
 //   activate() is used there.
@@ -27,10 +28,10 @@ enum WindowRaiser {
             return
         }
 
-        // Setting AXFrontmost on the app element works even when this accessory app is not active.
-        // On macOS 14+ a plain activate() from a background app can be ignored.
+        // AXFrontmost on the app element, like activateAllWindows, raises every window of the app on every
+        // screen. So the target window is raised first and the app is activated without that option; the
+        // AXFrontmost fallback only runs if the app still is not frontmost shortly after.
         let appElement = AXUIElementCreateApplication(window.pid)
-        _ = AXUIElementSetAttributeValue(appElement, "AXFrontmost" as CFString, kCFBooleanTrue)
 
         if let target = axWindow(for: window) {
             if target.isMinimized {
@@ -44,7 +45,13 @@ enum WindowRaiser {
         if #available(macOS 14.0, *) {
             app.activate()
         } else {
-            app.activate(options: [.activateIgnoringOtherApps])
+            app.activate(options: [])
+        }
+
+        let pid = window.pid
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier != pid else { return }
+            _ = AXUIElementSetAttributeValue(appElement, "AXFrontmost" as CFString, kCFBooleanTrue)
         }
     }
 
