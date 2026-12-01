@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.4 (2026-12-01)
+
+### Fixed
+- With Edge (or any app) open on two displays, clicking its tab on one display also raised and focused
+  that app's windows on the other display. Only the clicked window is raised now.
+
 ## 0.1.3 (2026-11-28)
 
 ### Added
