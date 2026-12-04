@@ -41,11 +41,24 @@ struct PillAppearance: Equatable {
         )
     }
 
-    /// Distinguishes appearances for the strip's rebuild check.
+    /// The same appearance, with the look fields of a preset card instead of the user's settings.
+    static func previewing(_ look: LookValues, accent: NSColor) -> PillAppearance {
+        PillAppearance(style: look.style, theme: look.theme, indicator: look.indicator, accent: accent, inWindow: true)
+    }
+
+    /// Distinguishes appearances for the strip's rebuild check. The accent may differ per appearance, so
+    /// both variants go in.
     var signature: String {
-        let rgb = accent.usingColorSpace(.sRGB)
-        let color = rgb.map { String(format: "%.3f,%.3f,%.3f", $0.redComponent, $0.greenComponent, $0.blueComponent) } ?? "?"
-        return "\(style.rawValue)|\(theme.rawValue)|\(indicator.rawValue)|\(color)|\(inWindow)"
+        let colors = [NSAppearance.Name.aqua, .darkAqua].map { name -> String in
+            var text = "?"
+            NSAppearance(named: name)?.performAsCurrentDrawingAppearance {
+                if let rgb = accent.usingColorSpace(.sRGB) {
+                    text = String(format: "%.3f,%.3f,%.3f", rgb.redComponent, rgb.greenComponent, rgb.blueComponent)
+                }
+            }
+            return text
+        }
+        return "\(style.rawValue)|\(theme.rawValue)|\(indicator.rawValue)|\(colors.joined(separator: "/"))|\(inWindow)"
     }
 }
 
@@ -170,7 +183,6 @@ final class PillView: NSView {
         // Accent underline on the active tab. Also inside the effect view, so rounded corners clip it.
         if model.isActive && appearanceStyle.indicator.showsUnderline {
             underline.wantsLayer = true
-            underline.layer?.backgroundColor = appearanceStyle.accent.cgColor
             background.addSubview(underline)
         }
 
@@ -220,6 +232,10 @@ final class PillView: NSView {
         let text = NSColor(white: colors.text.white, alpha: colors.text.alpha)
         highlight.layer?.backgroundColor = NSColor(white: colors.fill.white, alpha: colors.fill.alpha).cgColor
         label.textColor = text
+        // The accent can differ per appearance, so resolve it for this view's appearance.
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            underline.layer?.backgroundColor = appearanceStyle.accent.cgColor
+        }
         divider.layer?.backgroundColor = text.withAlphaComponent(0.22).cgColor
     }
 
