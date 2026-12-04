@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- `scripts/build-app.sh` signs local builds with the `MenubarWindows Local Signing` identity when the keychain has it, so rebuilds keep one Accessibility approval.
+
 ### Added
 - Look presets in Settings, Appearance: six clickable cards (Classic, Black Notch, Rounded, Compact, Amber,
   Mono), each with a miniature of the real strip. A look sets only the theme, tab style, active tab, accent,
