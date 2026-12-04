@@ -101,6 +101,7 @@ enum SettingID: CaseIterable {
     case hideWhenSingleWindow, hideInFullScreen, includeMinimized, ignoreSmallWindows, smallWindowSize
     case hideDurations, showSettingsOnReopen
     case lookPreset
+    case showIcon, showActiveIndicator
 }
 
 final class Settings: ObservableObject {
@@ -121,6 +122,8 @@ final class Settings: ObservableObject {
         static let useSystemAccent = true
         static let customAccent: [Double] = [0.95, 0.55, 0.15, 1]
         static let customAccentLight: [Double]? = nil
+        static let showIcon = true
+        static let showActiveIndicator = true
         static let lookPreset = LookPreset.defaultPreset
         static let widthMode = StripWidthMode.automatic
         static let stripWidth: Double = 560
@@ -151,6 +154,10 @@ final class Settings: ObservableObject {
     /// App keys (bundle identifiers) in pin order.
     @Published var pinnedApps: [String] { didSet { store.set(pinnedApps, forKey: Key.pinnedApps) } }
     @Published var label: TabLabelMode { didSet { store.set(label.rawValue, forKey: Key.label) } }
+    /// Show the app icon on each tab. Stays on when the label has no text (see TabParts).
+    @Published var showIcon: Bool { didSet { store.set(showIcon, forKey: Key.showIcon) } }
+    /// Mark the active tab (underline and brighter fill, per the Active tab setting). Off draws every tab alike.
+    @Published var showActiveIndicator: Bool { didSet { store.set(showActiveIndicator, forKey: Key.showActiveIndicator) } }
     @Published var shrinkWhenCrowded: Bool { didSet { store.set(shrinkWhenCrowded, forKey: Key.shrink) } }
     @Published var maxTabs: Int { didSet { store.set(maxTabs, forKey: Key.maxTabs) } }
 
@@ -203,6 +210,8 @@ final class Settings: ObservableObject {
         static let label = "mw.label"
         static let shrink = "mw.shrinkWhenCrowded"
         static let maxTabs = "mw.maxTabs"
+        static let showIcon = "mw.showIcon"
+        static let showActiveIndicator = "mw.showActiveIndicator"
         static let style = "mw.style"
         static let theme = "mw.colorTheme"
         static let equalWidth = "mw.equalTabWidth"
@@ -251,6 +260,8 @@ final class Settings: ObservableObject {
         pinnedApps = value(Key.pinnedApps, [])
         label = choice(Key.label, Defaults.label)
         shrinkWhenCrowded = value(Key.shrink, Defaults.shrinkWhenCrowded)
+        showIcon = value(Key.showIcon, Defaults.showIcon)
+        showActiveIndicator = value(Key.showActiveIndicator, Defaults.showActiveIndicator)
         maxTabs = min(max(value(Key.maxTabs, Defaults.maxTabs), Self.maxTabsRange.lowerBound), Self.maxTabsRange.upperBound)
         style = choice(Key.style, Defaults.style)
         theme = choice(Key.theme, Defaults.theme)
@@ -328,6 +339,23 @@ final class Settings: ObservableObject {
         ]
     }
 
+    // MARK: Tab parts
+
+    /// What each tab shows, with the never-empty rule applied.
+    var tabParts: TabParts { TabParts(iconSwitch: showIcon, label: label) }
+
+    /// The app name switch. It is the label mode seen from one side (see TabParts).
+    var showsAppName: Bool {
+        get { tabParts.showsAppName }
+        set { label = TabParts.label(appName: newValue, title: tabParts.showsTitle) }
+    }
+
+    /// The window title switch.
+    var showsWindowTitle: Bool {
+        get { tabParts.showsTitle }
+        set { label = TabParts.label(appName: tabParts.showsAppName, title: newValue) }
+    }
+
     // MARK: Looks
 
     /// The seven look fields as they are now.
@@ -401,6 +429,8 @@ final class Settings: ObservableObject {
         case .order: return order == Defaults.order
         case .label: return label == Defaults.label
         case .shrinkWhenCrowded: return shrinkWhenCrowded == Defaults.shrinkWhenCrowded
+        case .showIcon: return showIcon == Defaults.showIcon
+        case .showActiveIndicator: return showActiveIndicator == Defaults.showActiveIndicator
         case .maxTabs: return maxTabs == Defaults.maxTabs
         case .theme: return theme == Defaults.theme
         case .style: return style == Defaults.style
@@ -434,6 +464,8 @@ final class Settings: ObservableObject {
         case .order: order = Defaults.order
         case .label: label = Defaults.label
         case .shrinkWhenCrowded: shrinkWhenCrowded = Defaults.shrinkWhenCrowded
+        case .showIcon: showIcon = Defaults.showIcon
+        case .showActiveIndicator: showActiveIndicator = Defaults.showActiveIndicator
         case .maxTabs: maxTabs = Defaults.maxTabs
         case .theme: theme = Defaults.theme
         case .style: style = Defaults.style

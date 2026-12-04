@@ -29,6 +29,8 @@ struct PillAppearance: Equatable {
     var indicator: ActiveIndicator
     var accent: NSColor
     var inWindow = false
+    /// Mark the active tab. Off draws it like the others (no underline, no brighter fill, no brighter text).
+    var showsIndicator = true
 
     static func current(inWindow: Bool = false) -> PillAppearance {
         let settings = Settings.shared
@@ -37,13 +39,15 @@ struct PillAppearance: Equatable {
             theme: settings.theme,
             indicator: settings.indicator,
             accent: settings.accentColor,
-            inWindow: inWindow
+            inWindow: inWindow,
+            showsIndicator: settings.showActiveIndicator
         )
     }
 
     /// The same appearance, with the look fields of a preset card instead of the user's settings.
     static func previewing(_ look: LookValues, accent: NSColor) -> PillAppearance {
-        PillAppearance(style: look.style, theme: look.theme, indicator: look.indicator, accent: accent, inWindow: true)
+        PillAppearance(style: look.style, theme: look.theme, indicator: look.indicator, accent: accent, inWindow: true,
+                       showsIndicator: Settings.shared.showActiveIndicator)
     }
 
     /// Distinguishes appearances for the strip's rebuild check. The accent may differ per appearance, so
@@ -58,7 +62,7 @@ struct PillAppearance: Equatable {
             }
             return text
         }
-        return "\(style.rawValue)|\(theme.rawValue)|\(indicator.rawValue)|\(colors.joined(separator: "/"))|\(inWindow)"
+        return "\(style.rawValue)|\(theme.rawValue)|\(indicator.rawValue)|\(colors.joined(separator: "/"))|\(inWindow)|\(showsIndicator)"
     }
 }
 
@@ -181,7 +185,7 @@ final class PillView: NSView {
         background.addSubview(highlight)
 
         // Accent underline on the active tab. Also inside the effect view, so rounded corners clip it.
-        if model.isActive && appearanceStyle.indicator.showsUnderline {
+        if model.isActive && appearanceStyle.showsIndicator && appearanceStyle.indicator.showsUnderline {
             underline.wantsLayer = true
             background.addSubview(underline)
         }
@@ -226,7 +230,7 @@ final class PillView: NSView {
         let colors = TabPalette.colors(
             pureBlack: appearanceStyle.theme == .black,
             light: isLightAppearance,
-            active: model.isActive,
+            active: model.isActive && appearanceStyle.showsIndicator,
             activeFill: appearanceStyle.indicator.showsFill
         )
         let text = NSColor(white: colors.text.white, alpha: colors.text.alpha)
