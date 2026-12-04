@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- `scripts/build-app.sh` signs local builds with the `MenubarWindows Local Signing` identity when the keychain has it, so rebuilds keep one Accessibility approval.
+
 ### Added
 - Show switches in Settings, Tabs and order: app icon, app name, window title and the active tab marker,
   all on by default. A tab is never empty: with no text, the icon stays on.

@@ -146,8 +146,15 @@ to Applications. The release lists a SHA-256 checksum next to the dmg.
 3. Switch on **MenubarWindows** under **Privacy & Security > Accessibility**. The first-run window opens
    the right pane for you and updates on its own once access is granted.
 
-The app is signed ad hoc, so macOS can ask for the Accessibility permission again after an update. A
-notarized build with a stable signature will remove that. Building from source is below.
+The beta and live downloads are signed with one self-signed certificate, so the Accessibility approval
+survives updates of the same channel. A notarized build will remove the first-launch warning. Building
+from source is below.
+
+**Local builds.** `scripts/build-app.sh` signs with the keychain identity `MenubarWindows Local Signing`
+when it exists (otherwise ad hoc, with a message). Approve the app once after the first signed build;
+rebuilds keep the same designated requirement (`codesign -dr - build/MenubarWindows.app`) and need no new
+approval. A local build and the downloaded beta or live app use different certificates, so macOS treats
+them as separate apps and asks once for each.
 
 ## Build and run
 
@@ -157,7 +164,7 @@ dependencies, and nothing is downloaded at build time.
 ```sh
 swift run -c release              # quick run; Accessibility is granted to your terminal
 ./scripts/test.sh                 # unit tests (Swift Testing), offline
-./scripts/build-app.sh            # build/MenubarWindows.app, ad-hoc signed
+./scripts/build-app.sh            # build/MenubarWindows.app, signed with the local identity if present, else ad hoc
 ./scripts/make-dmg.sh             # build/MenubarWindows-<version>.dmg with an Applications shortcut
 ./scripts/make-icon.sh            # only when the icon design changes; output is committed in Resources/
 ```
