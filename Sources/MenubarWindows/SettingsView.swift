@@ -13,6 +13,9 @@
 // - Each setting control is wrapped in `Resettable`: a reset arrow that calls Settings.reset and is
 //   disabled at the default. The defaults come only from Settings.swift, never from this file. Pinned
 //   apps have no reset arrow (they have Unpin) and launch at login is system state, not a setting.
+// - The Show section has the icon, app name, window title and active-tab switches. Name and title are the
+//   label mode seen as two switches (Settings.showsAppName, TabParts), so there is one stored value. The
+//   overflow "+N" tab and a hover close button or window-count badge do not exist, so they have no switch.
 // - The Look cards call Settings.apply, which assigns the seven appearance fields and the stored look name.
 //   "Customized" is computed (Settings.isLookCustomized); there is no stored flag.
 // - "Reset all to defaults" lives on About and asks first (confirmation dialog). It keeps pinned apps.
@@ -385,12 +388,26 @@ private struct TabsPane: View {
                 }
             }
 
-            Section("Labels") {
-                Resettable(settings, .label) {
-                    Picker("Show", selection: $settings.label) {
-                        ForEach(TabLabelMode.allCases) { Text($0.title).tag($0) }
-                    }
+            Section("Show") {
+                Resettable(settings, .showIcon) {
+                    Toggle("App icon", isOn: $settings.showIcon)
                 }
+                Resettable(settings, .label) {
+                    Toggle("App name", isOn: $settings.showsAppName)
+                }
+                Resettable(settings, .label) {
+                    Toggle("Window title", isOn: $settings.showsWindowTitle)
+                }
+                Resettable(settings, .showActiveIndicator) {
+                    Toggle("Active tab marker", isOn: $settings.showActiveIndicator)
+                }
+                Help(settings.tabParts.iconIsForced
+                    ? "A tab is never empty, so the app icon stays on while the app name and window title are both off."
+                    : "Each piece of a tab can be switched off. A tab is never empty: with no text, the icon stays. "
+                        + "The Active tab setting in Appearance picks how the marker looks; switching it off draws every tab alike.")
+            }
+
+            Section("Labels") {
                 Resettable(settings, .shrinkWhenCrowded) {
                     Toggle("Shrink to icon-only when crowded", isOn: $settings.shrinkWhenCrowded)
                 }
