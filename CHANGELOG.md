@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 (2026-12-05)
+
 ### Changed
 - `scripts/build-app.sh` signs local builds with the `MenubarWindows Local Signing` identity when the keychain has it, so rebuilds keep one Accessibility approval.
 
