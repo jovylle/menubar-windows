@@ -82,4 +82,16 @@ public enum Contrast {
         let lb = luminance(b)
         return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
     }
+
+    /// WCAG 2 relative luminance of an sRGB color, components 0 to 1.
+    public static func luminance(red: Double, green: Double, blue: Double) -> Double {
+        0.2126 * luminance(red) + 0.7152 * luminance(green) + 0.0722 * luminance(blue)
+    }
+
+    /// WCAG 2 contrast ratio of an sRGB color (components 0 to 1) over an sRGB gray level, 1 to 21.
+    public static func ratio(red: Double, green: Double, blue: Double, overGray gray: Double) -> Double {
+        let a = luminance(red: red, green: green, blue: blue)
+        let b = luminance(gray)
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
 }
