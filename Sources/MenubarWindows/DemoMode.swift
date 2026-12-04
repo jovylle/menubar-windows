@@ -7,6 +7,7 @@
 //   -mw.demoActive <index>     which fake tab is focused (0-based, default 1)
 //   -mw.demoMenu <index>       pop up the right-click menu of that tab about a second after launch
 //   -mw.demoBackdrop YES       a plain dark blue backdrop window behind the strip (owned by this app)
+//   -mw.demoLook <name>        apply a look preset at launch (classic, blackNotch, rounded, compact, amber, mono)
 //   -mw.openSettings YES       open Settings at launch (works without demo mode too)
 //   -mw.settingsPane <name>    appearance, tabs, displays, behaviour, general or about
 //   -mw.showOnboarding YES     open the first-run guide at launch (works without demo mode too)
@@ -53,6 +54,8 @@ enum DemoMode {
     static var menuTabIndex: Int? { integer("mw.demoMenu") }
     static var showsBackdrop: Bool { arguments.bool(forKey: "mw.demoBackdrop") }
 
+    /// The look preset named by `-mw.demoLook`. Demo mode only, so a real run never changes its look this way.
+    static var look: LookPreset? { isOn ? arguments.string(forKey: "mw.demoLook").flatMap(LookPreset.init(rawValue:)) : nil }
     static var openSettingsAtLaunch: Bool { arguments.bool(forKey: "mw.openSettings") }
     static var showOnboardingAtLaunch: Bool { arguments.bool(forKey: "mw.showOnboarding") }
 

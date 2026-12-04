@@ -12,7 +12,10 @@
 //   so subscribers read the new value.
 // - Displays are identified by their CoreGraphics display UUID, which survives reboots and
 //   reconnects. NSScreen order and names are not stable enough.
-// - The custom accent color is stored as sRGB components; NSColor itself is not plist-safe.
+// - The custom accent color is stored as sRGB components; NSColor itself is not plist-safe. A look preset
+//   can also store a light-mode variant (mw.customAccentLight); picking a color by hand clears it.
+// - A look preset (LookPreset in Core) is applied by assigning its seven appearance fields. The stored
+//   mw.lookPreset is only the name; "Customized" is computed by comparing the fields with the preset.
 // - In demo mode `shared` reads and writes a separate, wiped suite (see DemoMode).
 // - Defaults are only in `Defaults`. `isDefault`, `reset` and `resetToDefaults` all read from it, so a
 //   new setting needs one case in each switch, plus one entry in `SettingID`. The compiler enforces the
@@ -23,10 +26,7 @@ import AppKit
 import Combine
 import MenubarWindowsCore
 
-enum TabStyle: String, CaseIterable, Identifiable {
-    case square
-    case rounded
-    var id: String { rawValue }
+extension TabStyle {
     var title: String {
         switch self {
         case .square: return "Square, flush with the top"
@@ -35,10 +35,7 @@ enum TabStyle: String, CaseIterable, Identifiable {
     }
 }
 
-enum ColorTheme: String, CaseIterable, Identifiable {
-    case system
-    case black
-    var id: String { rawValue }
+extension ColorTheme {
     var title: String {
         switch self {
         case .system: return "Match the system (light or dark)"
@@ -47,11 +44,7 @@ enum ColorTheme: String, CaseIterable, Identifiable {
     }
 }
 
-enum ActiveIndicator: String, CaseIterable, Identifiable {
-    case underline
-    case brighterFill
-    case both
-    var id: String { rawValue }
+extension ActiveIndicator {
     var title: String {
         switch self {
         case .underline: return "Underline"
@@ -59,8 +52,6 @@ enum ActiveIndicator: String, CaseIterable, Identifiable {
         case .both: return "Both"
         }
     }
-    var showsUnderline: Bool { self != .brighterFill }
-    var showsFill: Bool { self != .underline }
 }
 
 enum StripWidthMode: String, CaseIterable, Identifiable {
@@ -109,6 +100,7 @@ enum SettingID: CaseIterable {
     case showOnAllDisplays, disabledDisplays
     case hideWhenSingleWindow, hideInFullScreen, includeMinimized, ignoreSmallWindows, smallWindowSize
     case hideDurations, showSettingsOnReopen
+    case lookPreset
 }
 
 final class Settings: ObservableObject {
@@ -117,16 +109,19 @@ final class Settings: ObservableObject {
 
     enum Defaults {
         static let order = TabOrderMode.automatic
-        static let label = TabLabelMode.appAndTitle
+        static let label = LookPreset.classic.values.label
         static let shrinkWhenCrowded = true
-        static let style = TabStyle.square
-        static let theme = ColorTheme.system
-        static let equalTabWidth = true
+        // The seven look fields come from Classic, so "default" and "Classic" cannot drift apart.
+        static let style = LookPreset.classic.values.style
+        static let theme = LookPreset.classic.values.theme
+        static let equalTabWidth = LookPreset.classic.values.equalTabWidth
         static let maxTabWidth: Double = 220
-        static let tabHeightPercent: Double = 85
-        static let indicator = ActiveIndicator.brighterFill
+        static let tabHeightPercent = LookPreset.classic.values.tabHeightPercent
+        static let indicator = LookPreset.classic.values.indicator
         static let useSystemAccent = true
         static let customAccent: [Double] = [0.95, 0.55, 0.15, 1]
+        static let customAccentLight: [Double]? = nil
+        static let lookPreset = LookPreset.defaultPreset
         static let widthMode = StripWidthMode.automatic
         static let stripWidth: Double = 560
         static let alignment = StripAlignment.center
@@ -171,6 +166,15 @@ final class Settings: ObservableObject {
     @Published var indicator: ActiveIndicator { didSet { store.set(indicator.rawValue, forKey: Key.indicator) } }
     @Published var useSystemAccent: Bool { didSet { store.set(useSystemAccent, forKey: Key.useSystemAccent) } }
     @Published var customAccent: [Double] { didSet { store.set(customAccent, forKey: Key.customAccent) } }
+    /// The custom accent's light-mode variant. Only a look preset sets it; picking a color by hand clears it.
+    @Published var customAccentLight: [Double]? {
+        didSet {
+            if let customAccentLight { store.set(customAccentLight, forKey: Key.customAccentLight) } else { store.removeObject(forKey: Key.customAccentLight) }
+        }
+    }
+    /// The look the user picked last. Choosing one assigns its seven appearance fields (`apply`); editing a
+    /// field afterwards keeps this value and makes `isCustomized` true. Never stored as a derived value.
+    @Published var lookPreset: LookPreset { didSet { store.set(lookPreset.rawValue, forKey: Key.lookPreset) } }
     @Published var widthMode: StripWidthMode { didSet { store.set(widthMode.rawValue, forKey: Key.widthMode) } }
     @Published var stripWidth: Double { didSet { store.set(stripWidth, forKey: Key.stripWidth) } }
     @Published var coverAppleMenu: Bool { didSet { store.set(coverAppleMenu, forKey: Key.coverAppleMenu) } }
@@ -207,6 +211,8 @@ final class Settings: ObservableObject {
         static let indicator = "mw.indicator"
         static let useSystemAccent = "mw.useSystemAccent"
         static let customAccent = "mw.customAccent"
+        static let customAccentLight = "mw.customAccentLight"
+        static let lookPreset = "mw.lookPreset"
         static let widthMode = "mw.widthMode"
         static let stripWidth = "mw.stripWidth"
         static let alignment = "mw.alignment"
@@ -255,6 +261,9 @@ final class Settings: ObservableObject {
         useSystemAccent = value(Key.useSystemAccent, Defaults.useSystemAccent)
         let accent: [Double] = value(Key.customAccent, Defaults.customAccent)
         customAccent = accent.count == 4 ? accent : Defaults.customAccent
+        let accentLight: [Double]? = store.array(forKey: Key.customAccentLight) as? [Double]
+        customAccentLight = accentLight?.count == 4 ? accentLight : Defaults.customAccentLight
+        lookPreset = choice(Key.lookPreset, Defaults.lookPreset)
         widthMode = choice(Key.widthMode, Defaults.widthMode)
         stripWidth = min(max(value(Key.stripWidth, Defaults.stripWidth), Self.stripWidthRange.lowerBound), Self.stripWidthRange.upperBound)
         alignment = choice(Key.alignment, Defaults.alignment)
@@ -287,17 +296,71 @@ final class Settings: ObservableObject {
 
     var accentColor: NSColor {
         guard !useSystemAccent, customAccent.count == 4 else { return .controlAccentColor }
-        return NSColor(
-            srgbRed: customAccent[0], green: customAccent[1], blue: customAccent[2], alpha: customAccent[3]
-        )
+        return Self.accentColor(.custom(dark: customAccent, light: customAccentLight))
+    }
+
+    /// The color for a look's accent. Two variants become one dynamic color that AppKit resolves when
+    /// the tab draws.
+    static func accentColor(_ accent: LookAccent) -> NSColor {
+        func color(_ rgba: [Double]) -> NSColor {
+            guard rgba.count == 4 else { return .controlAccentColor }
+            return NSColor(srgbRed: rgba[0], green: rgba[1], blue: rgba[2], alpha: rgba[3])
+        }
+        switch accent {
+        case .system:
+            return .controlAccentColor
+        case .custom(let dark, let light):
+            let darkColor = color(dark)
+            guard let light else { return darkColor }
+            let lightColor = color(light)
+            return NSColor(name: nil) { appearance in
+                appearance.bestMatch(from: [.darkAqua, .aqua]) == .aqua ? lightColor : darkColor
+            }
+        }
     }
 
     func setCustomAccent(_ color: NSColor) {
         guard let rgb = color.usingColorSpace(.sRGB) else { return }
+        customAccentLight = nil
         customAccent = [
             Double(rgb.redComponent), Double(rgb.greenComponent),
             Double(rgb.blueComponent), Double(rgb.alphaComponent)
         ]
+    }
+
+    // MARK: Looks
+
+    /// The seven look fields as they are now.
+    var currentLook: LookValues {
+        LookValues(
+            theme: theme, style: style, indicator: indicator,
+            accent: useSystemAccent ? .system : .custom(dark: customAccent, light: customAccentLight),
+            tabHeightPercent: tabHeightPercent, equalTabWidth: equalTabWidth, label: label
+        )
+    }
+
+    /// True when any look field differs from the selected look. Computed: nothing is stored or migrated.
+    var isLookCustomized: Bool { currentLook != lookPreset.values }
+
+    /// Chooses a look: assigns its seven appearance fields and nothing else.
+    func apply(_ preset: LookPreset) {
+        let look = preset.values
+        lookPreset = preset
+        theme = look.theme
+        style = look.style
+        indicator = look.indicator
+        tabHeightPercent = look.tabHeightPercent
+        equalTabWidth = look.equalTabWidth
+        label = look.label
+        switch look.accent {
+        case .system:
+            useSystemAccent = true
+            customAccentLight = nil
+        case .custom(let dark, let light):
+            useSystemAccent = false
+            customAccent = dark
+            customAccentLight = light
+        }
     }
 
     func isPinned(_ appKey: String) -> Bool { pinnedApps.contains(appKey) }
@@ -346,7 +409,8 @@ final class Settings: ObservableObject {
         case .tabHeightPercent: return tabHeightPercent == Defaults.tabHeightPercent
         case .indicator: return indicator == Defaults.indicator
         case .useSystemAccent: return useSystemAccent == Defaults.useSystemAccent
-        case .customAccent: return customAccent == Defaults.customAccent
+        case .customAccent: return customAccent == Defaults.customAccent && customAccentLight == Defaults.customAccentLight
+        case .lookPreset: return lookPreset == Defaults.lookPreset
         case .widthMode: return widthMode == Defaults.widthMode
         case .stripWidth: return stripWidth == Defaults.stripWidth
         case .alignment: return alignment == Defaults.alignment
@@ -378,7 +442,10 @@ final class Settings: ObservableObject {
         case .tabHeightPercent: tabHeightPercent = Defaults.tabHeightPercent
         case .indicator: indicator = Defaults.indicator
         case .useSystemAccent: useSystemAccent = Defaults.useSystemAccent
-        case .customAccent: customAccent = Defaults.customAccent
+        case .customAccent:
+            customAccent = Defaults.customAccent
+            customAccentLight = Defaults.customAccentLight
+        case .lookPreset: lookPreset = Defaults.lookPreset
         case .widthMode: widthMode = Defaults.widthMode
         case .stripWidth: stripWidth = Defaults.stripWidth
         case .alignment: alignment = Defaults.alignment

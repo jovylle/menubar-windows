@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- Look presets in Settings, Appearance: six clickable cards (Classic, Black Notch, Rounded, Compact, Amber,
+  Mono), each with a miniature of the real strip. A look sets only the theme, tab style, active tab, accent,
+  tab height, tab width and label mode, never your order, displays or hide rules. "Customized" and "Reset to
+  preset" show when you change a value afterwards. Existing settings read as Classic.
+
 ## 0.1.4 (2026-12-01)
 
 ### Fixed

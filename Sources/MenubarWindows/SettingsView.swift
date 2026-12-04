@@ -1,5 +1,5 @@
 // SettingsView.swift
-// The Settings window: Appearance, Tabs and order, Displays, Behaviour, General, About.
+// The Settings window: Appearance (Look presets first), Tabs and order, Displays, Behaviour, General, About.
 // Every control binds straight to Settings.shared, which persists and broadcasts the change, so the
 // strip updates while the window is open. Deployment target is macOS 13, so only macOS 13 SwiftUI
 // API is used (Form with .grouped style, TabView, ColorPicker with a CGColor binding).
@@ -13,6 +13,8 @@
 // - Each setting control is wrapped in `Resettable`: a reset arrow that calls Settings.reset and is
 //   disabled at the default. The defaults come only from Settings.swift, never from this file. Pinned
 //   apps have no reset arrow (they have Unpin) and launch at login is system state, not a setting.
+// - The Look cards call Settings.apply, which assigns the seven appearance fields and the stored look name.
+//   "Customized" is computed (Settings.isLookCustomized); there is no stored flag.
 // - "Reset all to defaults" lives on About and asks first (confirmation dialog). It keeps pinned apps.
 
 import AppKit
@@ -126,6 +128,83 @@ private struct PreviewSection: View {
     }
 }
 
+// MARK: Looks
+
+/// The six look presets as clickable cards, each with a miniature of the real strip drawn in that look
+/// (the same StripPreview as the live preview). Choosing a card applies it at once. A look only sets the
+/// appearance fields, so order, displays, hide rules and pinned apps are never touched.
+private struct LookSection: View {
+    @ObservedObject var settings: Settings
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
+
+    var body: some View {
+        Section {
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(LookPreset.allCases) { preset in
+                    LookCard(settings: settings, preset: preset)
+                }
+            }
+            .padding(.vertical, 4)
+            if settings.isLookCustomized {
+                HStack {
+                    Label("Customized", systemImage: "slider.horizontal.3")
+                        .font(.callout)
+                    Spacer()
+                    Button("Reset to preset") { settings.apply(settings.lookPreset) }
+                        .help("Put the \(settings.lookPreset.title) look back exactly as it is")
+                }
+            }
+            Help(settings.isLookCustomized
+                ? "You changed some of the \(settings.lookPreset.title) look. Reset puts it back; your order, displays and other settings stay as they are."
+                : "A look sets the theme, tab style, active tab, accent, tab height, tab width and labels. "
+                    + "It never changes your order, displays or hide rules.")
+        } header: {
+            Text("Look")
+        }
+    }
+}
+
+private struct LookCard: View {
+    @ObservedObject var settings: Settings
+    let preset: LookPreset
+
+    private var isSelected: Bool { settings.lookPreset == preset }
+
+    var body: some View {
+        Button {
+            settings.apply(preset)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                StripPreview(settings: settings, look: preset.values)
+                    .frame(height: 46)
+                    .allowsHitTesting(false)
+                HStack(spacing: 4) {
+                    Text(preset.title).font(.headline)
+                    Spacer(minLength: 0)
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
+                    }
+                }
+                Text(preset.tagline)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(isSelected ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: isSelected ? 2 : 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(preset.title) look. \(preset.tagline)")
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+}
+
 // MARK: Appearance
 
 private struct AppearancePane: View {
@@ -155,6 +234,7 @@ private struct AppearancePane: View {
 
     var body: some View {
         Form {
+            LookSection(settings: settings)
             PreviewSection(settings: settings)
 
             Section("Tabs") {

@@ -96,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
             }
         ]
 
+        if let look = DemoMode.look { settings.apply(look) }
         rebuildPanels()
         if DemoMode.showOnboardingAtLaunch || (!DemoMode.isOn && (!trusted || !settings.hasCompletedOnboarding)) {
             OnboardingWindowController.shared.show()
