@@ -261,7 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
             key: String(window.windowID),
             text: window.label(settings.label, customName: tabNames.name(for: window.windowID)),
             accessibilityText: TabLabel.accessibilityText(appName: window.appName, title: window.title),
-            icon: appIcon(pid: window.pid),
+            icon: settings.tabParts.showsIcon ? appIcon(pid: window.pid) : nil,
             isActive: window.isFocused,
             isMinimized: window.isMinimized,
             window: window,
@@ -279,7 +279,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
             key: String(window.windowID),
             text: window.label(settings.label, customName: tabNames.name(for: window.windowID)),
             accessibilityText: TabLabel.accessibilityText(appName: window.appName, title: window.title),
-            icon: DemoMode.icon(appKey: window.appKey),
+            icon: settings.tabParts.showsIcon ? DemoMode.icon(appKey: window.appKey) : nil,
             isActive: window.isFocused,
             window: window,
             action: { [weak self] in

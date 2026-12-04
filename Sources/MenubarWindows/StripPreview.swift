@@ -105,7 +105,8 @@ final class PreviewBarView: NSView {
                 key: "preview-\(window.windowID)",
                 text: TabLabel.text(appName: window.appName, title: window.title, mode: look?.label ?? settings.label),
                 accessibilityText: TabLabel.accessibilityText(appName: window.appName, title: window.title),
-                icon: Self.icon(bundleID: iconFor[window.windowID] ?? ""),
+                icon: TabParts(iconSwitch: settings.showIcon, label: look?.label ?? settings.label).showsIcon
+                    ? Self.icon(bundleID: iconFor[window.windowID] ?? "") : nil,
                 isActive: window.windowID == 2,
                 action: {}
             )
