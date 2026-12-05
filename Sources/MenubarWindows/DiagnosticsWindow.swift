@@ -59,6 +59,7 @@ struct DiagnosticsView: View {
             HStack {
                 Button("Re-check") { model.recheck(); copied = false }
                 Button("Open Accessibility settings") { AccessibilityAccess.openSettings() }
+                Button("Report a problem…") { ReportWindowController.shared.show() }
                 Spacer()
                 Button(copied ? "Copied" : "Copy diagnostics") { model.copy(); copied = true }
             }
