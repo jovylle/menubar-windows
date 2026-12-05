@@ -67,6 +67,16 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 plutil -lint "$APP/Contents/Info.plist" >/dev/null
 
+# Report a problem: Send is on only when BOTH build-time variables are set. They go into Info.plist only
+# (plutil takes them as plain strings, so nothing needs escaping) and are never printed here.
+if [ -n "${MW_SUPPORT_URL:-}" ] && [ -n "${MW_SUPPORT_KEY:-}" ]; then
+    plutil -insert MWSupportURL -string "$MW_SUPPORT_URL" "$APP/Contents/Info.plist"
+    plutil -insert MWSupportKey -string "$MW_SUPPORT_KEY" "$APP/Contents/Info.plist"
+    echo "Report a problem: sending is enabled in this build."
+elif [ -n "${MW_SUPPORT_URL:-}${MW_SUPPORT_KEY:-}" ]; then
+    echo "Report a problem: set both MW_SUPPORT_URL and MW_SUPPORT_KEY; sending stays off." >&2
+fi
+
 LOCAL_IDENTITY="MenubarWindows Local Signing"
 if [ -n "${MW_SIGN_IDENTITY:-}" ]; then
     if [ -n "${MW_SIGN_KEYCHAIN:-}" ]; then

@@ -39,6 +39,7 @@ protocol StripActions: AnyObject {
     func minimize(_ window: WindowInfo)
     func openSettings()
     func openDiagnostics()
+    func openReport()
     /// A tab was dropped at a new position. `shown` is the window IDs of the visible tabs, in their
     /// current order; `from` and `to` are indices into it.
     func moveTab(from: Int, to: Int, shown: [UInt32])
@@ -237,6 +238,7 @@ final class StripContentView: NSView {
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(settingsRequested(_:))))
         menu.addItem(item("Diagnostics…", #selector(diagnosticsRequested(_:))))
+        menu.addItem(item("Report a Problem…", #selector(reportRequested(_:))))
         let quit = NSMenuItem(
             title: "Quit \(AppInfo.displayName)",
             action: #selector(NSApplication.terminate(_:)),
@@ -303,6 +305,10 @@ final class StripContentView: NSView {
 
     @objc private func diagnosticsRequested(_ sender: NSMenuItem) {
         actions?.openDiagnostics()
+    }
+
+    @objc private func reportRequested(_ sender: NSMenuItem) {
+        actions?.openReport()
     }
 
     /// The "+N" tab: a menu of the windows that did not get a tab.

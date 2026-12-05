@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+- Report a problem (app menu, strip right-click menu, Diagnostics window): one note, an optional email and an
+  Include diagnostics checkbox, with "Show what is sent" printing the exact JSON. Send posts to the owner's
+  support desk when the build has an address (`MW_SUPPORT_URL` and `MW_SUPPORT_KEY` at build time); other
+  builds offer Copy report and Open a GitHub issue. Nothing is sent until you press Send. See
+  `docs/PRIVACY.md`.
+
 ### Changed
 - When you grant Accessibility while the app is running, it now restarts itself once. A process that gains
   access mid-run can read incomplete window lists until it restarts. A two-minute guard prevents a loop,

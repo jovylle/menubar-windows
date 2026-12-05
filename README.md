@@ -166,6 +166,7 @@ dependencies, and nothing is downloaded at build time.
 swift run -c release              # quick run; Accessibility is granted to your terminal
 ./scripts/test.sh                 # unit tests (Swift Testing), offline
 ./scripts/build-app.sh            # build/MenubarWindows.app, signed with the local identity if present, else ad hoc
+# Set MW_SUPPORT_URL and MW_SUPPORT_KEY (both) to give that build a Send button in Report a problem.
 ./scripts/make-dmg.sh             # build/MenubarWindows-<version>.dmg with an Applications shortcut
 ./scripts/make-icon.sh            # only when the icon design changes; output is committed in Resources/
 ```
@@ -205,6 +206,7 @@ own apps. These are debug launch arguments; they are not in the Settings window.
 | `-mw.demoMenu <index>` | Opens that tab's right-click menu about a second after launch. |
 | `-mw.demoBackdrop YES` | A plain dark blue window right behind the strip, owned by the app, so the real menu bar is covered. |
 | `-mw.openSettings YES` | Opens Settings at launch (also without demo mode). |
+| `-mw.openReport YES` | Open the Report a problem window at launch. `-mw.demoSupport YES` shows it with a Send button; demo mode never sends. |
 | `-mw.openDiagnostics YES` | Open the Diagnostics window at launch. |
 | `-mw.demoLook <name>` | Apply a look preset at launch: `classic`, `blackNotch`, `rounded`, `compact`, `amber`, `mono`. |
 | `-mw.settingsPane <name>` | `appearance`, `tabs`, `displays`, `behaviour`, `general` or `about`. |
@@ -265,9 +267,10 @@ too. Use a binary you trust.
 
 ## Privacy
 
-MenubarWindows makes no network connections, has no analytics, no crash reporting and no update check.
-Window titles are read in memory to draw tabs and are never stored or sent anywhere. Settings are stored
-in the app's own `UserDefaults`.
+MenubarWindows makes no network connection unless you open **Report a problem** and press **Send**. It has no
+analytics, no crash reporting and no update check. Window titles are read in memory to draw tabs and are never
+stored or sent anywhere. Settings are stored in the app's own `UserDefaults`. What a report contains, and what
+it never contains, is in [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Known limits
 

@@ -112,7 +112,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         if DemoMode.openDiagnosticsAtLaunch {
             openDiagnostics()
         }
-        if DemoMode.isOn, DemoMode.openSettingsAtLaunch || DemoMode.showOnboardingAtLaunch || DemoMode.openDiagnosticsAtLaunch {
+        if DemoMode.openReportAtLaunch {
+            openReport()
+        }
+        if DemoMode.isOn, DemoMode.openSettingsAtLaunch || DemoMode.showOnboardingAtLaunch || DemoMode.openDiagnosticsAtLaunch
+            || DemoMode.openReportAtLaunch {
             // Activation is cooperative on macOS 14+ and the first request may be declined.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { AppActivation.bringToFront() }
         }
@@ -396,6 +400,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         DiagnosticsWindowController.shared.show()
     }
 
+    func openReport() {
+        ReportWindowController.shared.show()
+    }
+
     private func diagnosticsSnapshot() -> DiagnosticsSnapshot {
         let states = strips.map {
             DiagnosticsCollector.StripState(
@@ -428,6 +436,7 @@ enum MainMenu {
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(AppDelegate.openSettingsAction(_:)), keyEquivalent: ",")
         appMenu.addItem(settingsItem)
         appMenu.addItem(NSMenuItem(title: "Diagnostics…", action: #selector(AppDelegate.openDiagnosticsAction(_:)), keyEquivalent: ""))
+        appMenu.addItem(NSMenuItem(title: "Report a Problem…", action: #selector(AppDelegate.openReportAction(_:)), keyEquivalent: ""))
         appMenu.addItem(.separator())
         appMenu.addItem(NSMenuItem(title: "Quit \(AppInfo.displayName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu
@@ -461,5 +470,9 @@ extension AppDelegate {
 
     @objc func openDiagnosticsAction(_ sender: Any?) {
         openDiagnostics()
+    }
+
+    @objc func openReportAction(_ sender: Any?) {
+        openReport()
     }
 }
