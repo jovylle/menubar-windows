@@ -45,7 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
     private var tabNames = TabNameOverrides()
     private var strips: [ScreenStrip] = []
     private var trusted = false
-    /// Whether Accessibility was already granted when the app started (see Diagnostics).
+    /// Whether Accessibility was already granted when the app started. Gates the relaunch after a grant
+    /// and tells Diagnostics a grant arrived while running.
     private var launchedTrusted = false
     private var timers: [Timer] = []
     private var cancellables: Set<AnyCancellable> = []
@@ -325,6 +326,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         trusted = nowTrusted
         strips.forEach { $0.panel.content.invalidate() }
         refresh()
+        relaunchIfGrantArrived()
+    }
+
+    /// A process that gains Accessibility while running can read incomplete window lists until it restarts,
+    /// so restart once (see GrantRelaunch for the loop guard). The grant ends the first-run guide, so the
+    /// new copy does not show it again.
+    private func relaunchIfGrantArrived() {
+        let last = settings.lastGrantRelaunch > 0 ? Date(timeIntervalSince1970: settings.lastGrantRelaunch) : nil
+        guard GrantRelaunch.shouldRelaunch(
+            launchedTrusted: launchedTrusted, trustedNow: trusted, isBundled: AppInfo.isBundled,
+            isDemo: DemoMode.isOn, lastRelaunch: last, now: Date()
+        ) else { return }
+        settings.lastGrantRelaunch = Date().timeIntervalSince1970
+        settings.hasCompletedOnboarding = true
+        AppRelauncher.relaunch()
     }
 
     // MARK: StripActions

@@ -145,6 +145,7 @@ to Applications. The release lists a SHA-256 checksum next to the dmg.
 2. Open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
 3. Switch on **MenubarWindows** under **Privacy & Security > Accessibility**. The first-run window opens
    the right pane for you and updates on its own once access is granted.
+   When access arrives while the app is running, it restarts itself once so it reads every window.
 
 The beta and live downloads are signed with one self-signed certificate, so the Accessibility approval
 survives updates of the same channel. A notarized build will remove the first-launch warning. Building
