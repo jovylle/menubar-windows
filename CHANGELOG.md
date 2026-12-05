@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+- When you grant Accessibility while the app is running, it now restarts itself once. A process that gains
+  access mid-run can read incomplete window lists until it restarts. A two-minute guard prevents a loop,
+  and a copy that starts with access never restarts.
+
 ## 0.2.0 (2026-12-05)
 
 ### Changed

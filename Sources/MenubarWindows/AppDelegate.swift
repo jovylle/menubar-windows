@@ -45,6 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
     private var tabNames = TabNameOverrides()
     private var strips: [ScreenStrip] = []
     private var trusted = false
+    /// Whether Accessibility was already granted when the app started. Gates the relaunch after a grant.
+    private var launchedTrusted = false
     private var timers: [Timer] = []
     private var cancellables: Set<AnyCancellable> = []
     /// While set to a future date, every strip stays hidden so the menu titles underneath can be used.
@@ -64,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         default: break
         }
         trusted = DemoMode.isOn || AXIsProcessTrusted()
+        launchedTrusted = trusted
         if DemoMode.isOn {
             DemoMode.applyAppIcon()
             // Feed the fake windows one at a time so the automatic order is the DemoData order.
@@ -318,6 +321,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         trusted = nowTrusted
         strips.forEach { $0.panel.content.invalidate() }
         refresh()
+        relaunchIfGrantArrived()
+    }
+
+    /// A process that gains Accessibility while running can read incomplete window lists until it restarts,
+    /// so restart once (see GrantRelaunch for the loop guard). The grant ends the first-run guide, so the
+    /// new copy does not show it again.
+    private func relaunchIfGrantArrived() {
+        let last = settings.lastGrantRelaunch > 0 ? Date(timeIntervalSince1970: settings.lastGrantRelaunch) : nil
+        guard GrantRelaunch.shouldRelaunch(
+            launchedTrusted: launchedTrusted, trustedNow: trusted, isBundled: AppInfo.isBundled,
+            isDemo: DemoMode.isOn, lastRelaunch: last, now: Date()
+        ) else { return }
+        settings.lastGrantRelaunch = Date().timeIntervalSince1970
+        settings.hasCompletedOnboarding = true
+        AppRelauncher.relaunch()
     }
 
     // MARK: StripActions

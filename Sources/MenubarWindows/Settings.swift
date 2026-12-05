@@ -202,6 +202,9 @@ final class Settings: ObservableObject {
 
     // General
     @Published var showSettingsOnReopen: Bool { didSet { store.set(showSettingsOnReopen, forKey: Key.reopen) } }
+    /// When the app last relaunched itself after an Accessibility grant (seconds since 1970, 0 for never).
+    /// The loop guard for GrantRelaunch. Not a user setting, so it has no reset.
+    @Published var lastGrantRelaunch: Double { didSet { store.set(lastGrantRelaunch, forKey: Key.lastGrantRelaunch) } }
     @Published var hasCompletedOnboarding: Bool { didSet { store.set(hasCompletedOnboarding, forKey: Key.onboarded) } }
 
     private enum Key {
@@ -236,6 +239,7 @@ final class Settings: ObservableObject {
         static let hideDurations = "mw.hideDurations"
         static let reopen = "mw.showSettingsOnReopen"
         static let onboarded = "mw.hasCompletedOnboarding"
+        static let lastGrantRelaunch = "mw.lastGrantRelaunch"
     }
 
     init(store: UserDefaults = .standard) {
@@ -290,6 +294,7 @@ final class Settings: ObservableObject {
         hideDurations = durations.isEmpty ? Defaults.hideDurations : durations
         showSettingsOnReopen = value(Key.reopen, Defaults.showSettingsOnReopen)
         hasCompletedOnboarding = value(Key.onboarded, false)
+        lastGrantRelaunch = value(Key.lastGrantRelaunch, 0.0)
 
         objectWillChangeSink = objectWillChange
             .debounce(for: .zero, scheduler: DispatchQueue.main)
