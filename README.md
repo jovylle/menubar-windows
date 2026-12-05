@@ -179,6 +179,7 @@ Headless check (no UI), for the bare binary or the bundle:
 ```sh
 .build/release/MenubarWindows --version
 .build/release/MenubarWindows --list
+.build/release/MenubarWindows --diagnose    # why the strip may be empty or hidden, in plain words
 build/MenubarWindows.app/Contents/MacOS/MenubarWindows --list
 ```
 
@@ -204,6 +205,7 @@ own apps. These are debug launch arguments; they are not in the Settings window.
 | `-mw.demoMenu <index>` | Opens that tab's right-click menu about a second after launch. |
 | `-mw.demoBackdrop YES` | A plain dark blue window right behind the strip, owned by the app, so the real menu bar is covered. |
 | `-mw.openSettings YES` | Opens Settings at launch (also without demo mode). |
+| `-mw.openDiagnostics YES` | Open the Diagnostics window at launch. |
 | `-mw.demoLook <name>` | Apply a look preset at launch: `classic`, `blackNotch`, `rounded`, `compact`, `amber`, `mono`. |
 | `-mw.settingsPane <name>` | `appearance`, `tabs`, `displays`, `behaviour`, `general` or `about`. |
 | `-mw.showOnboarding YES` | Opens the first-run guide at launch (also without demo mode). |
@@ -331,7 +333,7 @@ Sources/MenubarWindowsCore/
   DemoData.swift                 invented windows, apps and displays for demo mode
 Sources/MenubarWindows/
   AppInfo.swift                  display name, bundle id, tagline (single source)
-  main.swift                     entry point, --version, --list
+  main.swift                     entry point, --version, --list, --diagnose
   AppDelegate.swift              panels per screen, refresh loop, permission poll, tab actions
   Settings.swift                 typed UserDefaults settings, live change publisher, display ids
   SettingsView.swift             SwiftUI Settings window

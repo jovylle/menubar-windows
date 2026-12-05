@@ -45,7 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
     private var tabNames = TabNameOverrides()
     private var strips: [ScreenStrip] = []
     private var trusted = false
-    /// Whether Accessibility was already granted when the app started. Gates the relaunch after a grant.
+    /// Whether Accessibility was already granted when the app started. Gates the relaunch after a grant
+    /// and tells Diagnostics a grant arrived while running.
     private var launchedTrusted = false
     private var timers: [Timer] = []
     private var cancellables: Set<AnyCancellable> = []
@@ -67,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         }
         trusted = DemoMode.isOn || AXIsProcessTrusted()
         launchedTrusted = trusted
+        DiagnosticsWindowController.provider = { [weak self] in self?.diagnosticsSnapshot() ?? DiagnosticsSnapshot() }
         if DemoMode.isOn {
             DemoMode.applyAppIcon()
             // Feed the fake windows one at a time so the automatic order is the DemoData order.
@@ -107,7 +109,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         if DemoMode.openSettingsAtLaunch {
             openSettings()
         }
-        if DemoMode.isOn, DemoMode.openSettingsAtLaunch || DemoMode.showOnboardingAtLaunch {
+        if DemoMode.openDiagnosticsAtLaunch {
+            openDiagnostics()
+        }
+        if DemoMode.isOn, DemoMode.openSettingsAtLaunch || DemoMode.showOnboardingAtLaunch || DemoMode.openDiagnosticsAtLaunch {
             // Activation is cooperative on macOS 14+ and the first request may be declined.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { AppActivation.bringToFront() }
         }
@@ -387,6 +392,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         SettingsWindowController.shared.show()
     }
 
+    func openDiagnostics() {
+        DiagnosticsWindowController.shared.show()
+    }
+
+    private func diagnosticsSnapshot() -> DiagnosticsSnapshot {
+        let states = strips.map {
+            DiagnosticsCollector.StripState(
+                screen: $0.screen, panelVisible: $0.panel.isVisible, panelLevelOK: $0.panel.level == .popUpMenu
+            )
+        }
+        let remaining = hiddenUntil.map { Int($0.timeIntervalSinceNow.rounded(.up)) }
+        return DiagnosticsCollector.collect(strips: states, launchedTrusted: launchedTrusted, hiddenFor: remaining)
+    }
+
     func moveTab(from: Int, to: Int, shown: [UInt32]) {
         if settings.order != .manual {
             // Seed from the order on screen: forget any stale manual order from an earlier session.
@@ -408,6 +427,7 @@ enum MainMenu {
         let appMenu = NSMenu(title: AppInfo.displayName)
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(AppDelegate.openSettingsAction(_:)), keyEquivalent: ",")
         appMenu.addItem(settingsItem)
+        appMenu.addItem(NSMenuItem(title: "Diagnostics…", action: #selector(AppDelegate.openDiagnosticsAction(_:)), keyEquivalent: ""))
         appMenu.addItem(.separator())
         appMenu.addItem(NSMenuItem(title: "Quit \(AppInfo.displayName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu
@@ -437,5 +457,9 @@ enum MainMenu {
 extension AppDelegate {
     @objc func openSettingsAction(_ sender: Any?) {
         openSettings()
+    }
+
+    @objc func openDiagnosticsAction(_ sender: Any?) {
+        openDiagnostics()
     }
 }
