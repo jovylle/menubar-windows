@@ -10,6 +10,7 @@
 //   -mw.demoLook <name>        apply a look preset at launch (classic, blackNotch, rounded, compact, amber, mono)
 //   -mw.openSettings YES       open Settings at launch (works without demo mode too)
 //   -mw.settingsPane <name>    appearance, tabs, displays, behaviour, general or about
+//   -mw.openDiagnostics YES    open the Diagnostics window at launch (works without demo mode too)
 //   -mw.showOnboarding YES     open the first-run guide at launch (works without demo mode too)
 //
 // Gotchas:
@@ -57,6 +58,7 @@ enum DemoMode {
     /// The look preset named by `-mw.demoLook`. Demo mode only, so a real run never changes its look this way.
     static var look: LookPreset? { isOn ? arguments.string(forKey: "mw.demoLook").flatMap(LookPreset.init(rawValue:)) : nil }
     static var openSettingsAtLaunch: Bool { arguments.bool(forKey: "mw.openSettings") }
+    static var openDiagnosticsAtLaunch: Bool { arguments.bool(forKey: "mw.openDiagnostics") }
     static var showOnboardingAtLaunch: Bool { arguments.bool(forKey: "mw.showOnboarding") }
 
     private static func integer(_ key: String) -> Int? {

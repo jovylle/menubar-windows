@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- Diagnostics window (app menu, strip right-click menu, `-mw.openDiagnostics YES`) and `--diagnose`: say in
+  plain words why the strip may be empty or hidden (Accessibility, a restart after granting, no windows on a
+  display, one window, full screen, display off, no room beside the notch, panel problems), with Re-check,
+  Open Accessibility settings and Copy diagnostics. The summary line has no window titles or app names.
+
 ## 0.2.0 (2026-12-05)
 
 ### Changed
