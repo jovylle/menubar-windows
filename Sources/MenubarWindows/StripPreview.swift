@@ -18,12 +18,16 @@ import SwiftUI
 
 struct StripPreview: NSViewRepresentable {
     @ObservedObject var settings: Settings
+    /// A look to draw instead of the user's appearance settings (a preset card). Order and the other
+    /// functional settings still come from `settings`.
+    var look: LookValues?
 
     func makeNSView(context: Context) -> PreviewBarView {
         PreviewBarView()
     }
 
     func updateNSView(_ view: PreviewBarView, context: Context) {
+        view.look = look
         view.render(settings: settings)
     }
 }
@@ -31,6 +35,8 @@ struct StripPreview: NSViewRepresentable {
 final class PreviewBarView: NSView {
     private let strip = StripContentView(frame: .zero)
     private let apple = NSImageView()
+    /// Set for a preset card: draws that look in a small bar with no Apple logo, centered.
+    var look: LookValues?
     private static let barHeight: CGFloat = 26
 
     private static var samples: [(WindowSnapshot, String)] { DemoMode.isOn ? demoSamples : realSamples }
@@ -97,16 +103,26 @@ final class PreviewBarView: NSView {
         let models = ordered.map { window in
             PillModel(
                 key: "preview-\(window.windowID)",
-                text: TabLabel.text(appName: window.appName, title: window.title, mode: settings.label),
+                text: TabLabel.text(appName: window.appName, title: window.title, mode: look?.label ?? settings.label),
                 accessibilityText: TabLabel.accessibilityText(appName: window.appName, title: window.title),
-                icon: Self.icon(bundleID: iconFor[window.windowID] ?? ""),
+                icon: TabParts(iconSwitch: settings.showIcon, label: look?.label ?? settings.label).showsIcon
+                    ? Self.icon(bundleID: iconFor[window.windowID] ?? "") : nil,
                 isActive: window.windowID == 2,
                 action: {}
             )
         }
         var options = StripOptions.current(edge: placement.edge)
         options.topOverscan = 0
-        strip.update(models, appearance: .current(inWindow: true), options: options)
+        let appearance: PillAppearance
+        if let look {
+            options.edge = .center
+            options.equalWidth = look.equalTabWidth
+            appearance = .previewing(look, accent: Settings.accentColor(look.accent))
+        } else {
+            appearance = .current(inWindow: true)
+        }
+        apple.isHidden = look != nil
+        strip.update(models, appearance: appearance, options: options)
         setAccessibilityLabel("Preview: tabs \(ordered.map(\.appName).joined(separator: ", ")), \(Self.samples[1].0.appName) active")
         needsLayout = true
     }
@@ -122,6 +138,15 @@ final class PreviewBarView: NSView {
         super.layout()
         let barY = (bounds.height - Self.barHeight) / 2
         apple.frame = NSRect(x: 12, y: barY + 6, width: 14, height: 14)
+        let tabHeight = (Self.barHeight * CGFloat(look?.tabHeightPercent ?? Settings.shared.tabHeightPercent) / 100).rounded()
+        if look != nil {
+            let width = strip.preferredWidth(maximum: bounds.width - 16)
+            strip.frame = NSRect(
+                x: ((bounds.width - width) / 2).rounded(), y: barY + Self.barHeight - tabHeight,
+                width: width.rounded(.up), height: tabHeight + StripLayout.topOverscan
+            )
+            return
+        }
         let available = bounds.width - 120
         let width = Settings.shared.widthMode == .automatic
             ? strip.preferredWidth(maximum: available)
@@ -132,7 +157,6 @@ final class PreviewBarView: NSView {
         case .center: x = (bounds.width - width) / 2
         case .trailing: x = bounds.width - 60 - width
         }
-        let tabHeight = (Self.barHeight * CGFloat(Settings.shared.tabHeightPercent) / 100).rounded()
         strip.frame = NSRect(
             x: x.rounded(),
             y: barY + Self.barHeight - tabHeight,

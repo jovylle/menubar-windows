@@ -8,8 +8,8 @@ no dependencies, macOS 13+. Decisions: `docs/decisions/`.
 
 | Layer | Path | May import | Role |
 | --- | --- | --- | --- |
-| Core | `Sources/MenubarWindowsCore/` | Foundation, CoreGraphics types | Pure logic: ordering, labels, focus rule, palette and contrast, window filter, demo data |
-| App | `Sources/MenubarWindows/` | Core, AppKit, SwiftUI, ApplicationServices, Combine, ServiceManagement | Panels, refresh loop, AX and CG access, Settings UI, onboarding, demo mode, `--list` |
+| Core | `Sources/MenubarWindowsCore/` | Foundation, CoreGraphics types | Pure logic: ordering, labels, focus rule, palette and contrast, look presets, tab parts, diagnostics findings, window filter, demo data |
+| App | `Sources/MenubarWindows/` | Core, AppKit, SwiftUI, ApplicationServices, Combine, ServiceManagement | Panels, refresh loop, AX and CG access, Settings UI, onboarding, demo mode, `--list`, `--diagnose` |
 | Tests | `Tests/MenubarWindowsCoreTests/` | Core, Testing | Swift Testing tests for Core |
 | Scripts | `scripts/` | system tools, Node built-ins | Build, release, screenshots, vault, checks. Leaf: nothing imports them |
 | Site | `site/` | nothing | Static offline page. Leaf |

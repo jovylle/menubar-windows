@@ -39,6 +39,8 @@ protocol StripActions: AnyObject {
     func close(_ window: WindowInfo)
     func minimize(_ window: WindowInfo)
     func openSettings()
+    func openDiagnostics()
+    func openReport()
     /// A tab was dropped at a new position. `shown` is the window IDs of the visible tabs, in their
     /// current order; `from` and `to` are indices into it.
     func moveTab(from: Int, to: Int, shown: [UInt32])

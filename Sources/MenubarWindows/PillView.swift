@@ -29,6 +29,8 @@ struct PillAppearance: Equatable {
     var indicator: ActiveIndicator
     var accent: NSColor
     var inWindow = false
+    /// Mark the active tab. Off draws it like the others (no underline, no brighter fill, no brighter text).
+    var showsIndicator = true
 
     static func current(inWindow: Bool = false) -> PillAppearance {
         let settings = Settings.shared
@@ -37,15 +39,30 @@ struct PillAppearance: Equatable {
             theme: settings.theme,
             indicator: settings.indicator,
             accent: settings.accentColor,
-            inWindow: inWindow
+            inWindow: inWindow,
+            showsIndicator: settings.showActiveIndicator
         )
     }
 
-    /// Distinguishes appearances for the strip's rebuild check.
+    /// The same appearance, with the look fields of a preset card instead of the user's settings.
+    static func previewing(_ look: LookValues, accent: NSColor) -> PillAppearance {
+        PillAppearance(style: look.style, theme: look.theme, indicator: look.indicator, accent: accent, inWindow: true,
+                       showsIndicator: Settings.shared.showActiveIndicator)
+    }
+
+    /// Distinguishes appearances for the strip's rebuild check. The accent may differ per appearance, so
+    /// both variants go in.
     var signature: String {
-        let rgb = accent.usingColorSpace(.sRGB)
-        let color = rgb.map { String(format: "%.3f,%.3f,%.3f", $0.redComponent, $0.greenComponent, $0.blueComponent) } ?? "?"
-        return "\(style.rawValue)|\(theme.rawValue)|\(indicator.rawValue)|\(color)|\(inWindow)"
+        let colors = [NSAppearance.Name.aqua, .darkAqua].map { name -> String in
+            var text = "?"
+            NSAppearance(named: name)?.performAsCurrentDrawingAppearance {
+                if let rgb = accent.usingColorSpace(.sRGB) {
+                    text = String(format: "%.3f,%.3f,%.3f", rgb.redComponent, rgb.greenComponent, rgb.blueComponent)
+                }
+            }
+            return text
+        }
+        return "\(style.rawValue)|\(theme.rawValue)|\(indicator.rawValue)|\(colors.joined(separator: "/"))|\(inWindow)|\(showsIndicator)"
     }
 }
 
@@ -168,9 +185,8 @@ final class PillView: NSView {
         background.addSubview(highlight)
 
         // Accent underline on the active tab. Also inside the effect view, so rounded corners clip it.
-        if model.isActive && appearanceStyle.indicator.showsUnderline {
+        if model.isActive && appearanceStyle.showsIndicator && appearanceStyle.indicator.showsUnderline {
             underline.wantsLayer = true
-            underline.layer?.backgroundColor = appearanceStyle.accent.cgColor
             background.addSubview(underline)
         }
 
@@ -214,12 +230,16 @@ final class PillView: NSView {
         let colors = TabPalette.colors(
             pureBlack: appearanceStyle.theme == .black,
             light: isLightAppearance,
-            active: model.isActive,
+            active: model.isActive && appearanceStyle.showsIndicator,
             activeFill: appearanceStyle.indicator.showsFill
         )
         let text = NSColor(white: colors.text.white, alpha: colors.text.alpha)
         highlight.layer?.backgroundColor = NSColor(white: colors.fill.white, alpha: colors.fill.alpha).cgColor
         label.textColor = text
+        // The accent can differ per appearance, so resolve it for this view's appearance.
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            underline.layer?.backgroundColor = appearanceStyle.accent.cgColor
+        }
         divider.layer?.backgroundColor = text.withAlphaComponent(0.22).cgColor
     }
 

@@ -32,6 +32,8 @@ final class TabMenu: NSObject {
         }
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(settingsRequested(_:))))
+        menu.addItem(item("Diagnostics…", #selector(diagnosticsRequested(_:))))
+        menu.addItem(item("Report a Problem…", #selector(reportRequested(_:))))
         if includeQuit {
             let quit = NSMenuItem(
                 title: "Quit \(AppInfo.displayName)",
@@ -115,6 +117,14 @@ final class TabMenu: NSObject {
 
     @objc private func settingsRequested(_ sender: NSMenuItem) {
         actions?.openSettings()
+    }
+
+    @objc private func diagnosticsRequested(_ sender: NSMenuItem) {
+        actions?.openDiagnostics()
+    }
+
+    @objc private func reportRequested(_ sender: NSMenuItem) {
+        actions?.openReport()
     }
 
     @objc private func overflowChosen(_ sender: NSMenuItem) {

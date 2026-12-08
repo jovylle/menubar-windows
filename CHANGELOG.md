@@ -8,6 +8,41 @@
   pointer rests on its edge and hides shortly after the pointer leaves; "Always visible" is the alternative.
   Bars sit inside the visible frame, so they stay clear of the menu bar and a visible Dock. An edge where the
   Dock is set to hide itself is skipped, and `--list` says so.
+- Report a problem (app menu, strip right-click menu, Diagnostics window): one note, an optional email and an
+  Include diagnostics checkbox, with "Show what is sent" printing the exact JSON. Send posts to the owner's
+  support desk when the build has an address (`MW_SUPPORT_URL` and `MW_SUPPORT_KEY` at build time); other
+  builds offer Copy report and Open a GitHub issue. Nothing is sent until you press Send. See
+  `docs/PRIVACY.md`.
+
+### Changed
+- When you grant Accessibility while the app is running, it now restarts itself once. A process that gains
+  access mid-run can read incomplete window lists until it restarts. A two-minute guard prevents a loop,
+  and a copy that starts with access never restarts.
+
+### Added
+- Diagnostics window (app menu, strip right-click menu, `-mw.openDiagnostics YES`) and `--diagnose`: say in
+  plain words why the strip may be empty or hidden (Accessibility, a restart after granting, no windows on a
+  display, one window, full screen, display off, no room beside the notch, panel problems), with Re-check,
+  Open Accessibility settings and Copy diagnostics. The summary line has no window titles or app names.
+
+## 0.2.0 (2026-12-05)
+
+### Changed
+- `scripts/build-app.sh` signs local builds with the `MenubarWindows Local Signing` identity when the keychain has it, so rebuilds keep one Accessibility approval.
+
+### Added
+- Show switches in Settings, Tabs and order: app icon, app name, window title and the active tab marker,
+  all on by default. A tab is never empty: with no text, the icon stays on.
+- Look presets in Settings, Appearance: six clickable cards (Classic, Black Notch, Rounded, Compact, Amber,
+  Mono), each with a miniature of the real strip. A look sets only the theme, tab style, active tab, accent,
+  tab height, tab width and label mode, never your order, displays or hide rules. "Customized" and "Reset to
+  preset" show when you change a value afterwards. Existing settings read as Classic.
+
+## 0.1.4 (2026-12-01)
+
+### Fixed
+- With Edge (or any app) open on two displays, clicking its tab on one display also raised and focused
+  that app's windows on the other display. Only the clicked window is raised now.
 
 ## 0.1.3 (2026-11-28)
 

@@ -47,6 +47,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
     private var tabNames = TabNameOverrides()
     private var strips: [ScreenStrip] = []
     private var trusted = false
+    /// Whether Accessibility was already granted when the app started. Gates the relaunch after a grant
+    /// and tells Diagnostics a grant arrived while running.
+    private var launchedTrusted = false
     private var timers: [Timer] = []
     private var cancellables: Set<AnyCancellable> = []
     /// While set to a future date, every strip stays hidden so the menu titles underneath can be used.
@@ -68,6 +71,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         }
         trusted = DemoMode.isOn || AXIsProcessTrusted()
         edgeBars.actions = self
+        launchedTrusted = trusted
+        DiagnosticsWindowController.provider = { [weak self] in self?.diagnosticsSnapshot() ?? DiagnosticsSnapshot() }
         if DemoMode.isOn {
             DemoMode.applyAppIcon()
             // Feed the fake windows one at a time so the automatic order is the DemoData order.
@@ -100,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
             }
         ]
 
+        if let look = DemoMode.look { settings.apply(look) }
         rebuildPanels()
         if DemoMode.showOnboardingAtLaunch || (!DemoMode.isOn && (!trusted || !settings.hasCompletedOnboarding)) {
             OnboardingWindowController.shared.show()
@@ -107,7 +113,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         if DemoMode.openSettingsAtLaunch {
             openSettings()
         }
-        if DemoMode.isOn, DemoMode.openSettingsAtLaunch || DemoMode.showOnboardingAtLaunch {
+        if DemoMode.openDiagnosticsAtLaunch {
+            openDiagnostics()
+        }
+        if DemoMode.openReportAtLaunch {
+            openReport()
+        }
+        if DemoMode.isOn, DemoMode.openSettingsAtLaunch || DemoMode.showOnboardingAtLaunch || DemoMode.openDiagnosticsAtLaunch
+            || DemoMode.openReportAtLaunch {
             // Activation is cooperative on macOS 14+ and the first request may be declined.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { AppActivation.bringToFront() }
         }
@@ -290,7 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
             key: String(window.windowID),
             text: window.label(settings.label, customName: tabNames.name(for: window.windowID)),
             accessibilityText: TabLabel.accessibilityText(appName: window.appName, title: window.title),
-            icon: appIcon(pid: window.pid),
+            icon: settings.tabParts.showsIcon ? appIcon(pid: window.pid) : nil,
             isActive: window.isFocused,
             isMinimized: window.isMinimized,
             window: window,
@@ -308,7 +321,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
             key: String(window.windowID),
             text: window.label(settings.label, customName: tabNames.name(for: window.windowID)),
             accessibilityText: TabLabel.accessibilityText(appName: window.appName, title: window.title),
-            icon: DemoMode.icon(appKey: window.appKey),
+            icon: settings.tabParts.showsIcon ? DemoMode.icon(appKey: window.appKey) : nil,
             isActive: window.isFocused,
             window: window,
             action: { [weak self] in
@@ -348,6 +361,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         strips.forEach { $0.panel.content.invalidate() }
         edgeBars.invalidate()
         refresh()
+        relaunchIfGrantArrived()
+    }
+
+    /// A process that gains Accessibility while running can read incomplete window lists until it restarts,
+    /// so restart once (see GrantRelaunch for the loop guard). The grant ends the first-run guide, so the
+    /// new copy does not show it again.
+    private func relaunchIfGrantArrived() {
+        let last = settings.lastGrantRelaunch > 0 ? Date(timeIntervalSince1970: settings.lastGrantRelaunch) : nil
+        guard GrantRelaunch.shouldRelaunch(
+            launchedTrusted: launchedTrusted, trustedNow: trusted, isBundled: AppInfo.isBundled,
+            isDemo: DemoMode.isOn, lastRelaunch: last, now: Date()
+        ) else { return }
+        settings.lastGrantRelaunch = Date().timeIntervalSince1970
+        settings.hasCompletedOnboarding = true
+        AppRelauncher.relaunch()
     }
 
     // MARK: StripActions
@@ -399,6 +427,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         SettingsWindowController.shared.show()
     }
 
+    func openDiagnostics() {
+        DiagnosticsWindowController.shared.show()
+    }
+
+    func openReport() {
+        ReportWindowController.shared.show()
+    }
+
+    private func diagnosticsSnapshot() -> DiagnosticsSnapshot {
+        let states = strips.map {
+            DiagnosticsCollector.StripState(
+                screen: $0.screen, panelVisible: $0.panel.isVisible, panelLevelOK: $0.panel.level == .popUpMenu
+            )
+        }
+        let remaining = hiddenUntil.map { Int($0.timeIntervalSinceNow.rounded(.up)) }
+        return DiagnosticsCollector.collect(strips: states, launchedTrusted: launchedTrusted, hiddenFor: remaining)
+    }
+
     func moveTab(from: Int, to: Int, shown: [UInt32]) {
         if settings.order != .manual {
             // Seed from the order on screen: forget any stale manual order from an earlier session.
@@ -420,6 +466,8 @@ enum MainMenu {
         let appMenu = NSMenu(title: AppInfo.displayName)
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(AppDelegate.openSettingsAction(_:)), keyEquivalent: ",")
         appMenu.addItem(settingsItem)
+        appMenu.addItem(NSMenuItem(title: "Diagnostics…", action: #selector(AppDelegate.openDiagnosticsAction(_:)), keyEquivalent: ""))
+        appMenu.addItem(NSMenuItem(title: "Report a Problem…", action: #selector(AppDelegate.openReportAction(_:)), keyEquivalent: ""))
         appMenu.addItem(.separator())
         appMenu.addItem(NSMenuItem(title: "Quit \(AppInfo.displayName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu
@@ -449,5 +497,13 @@ enum MainMenu {
 extension AppDelegate {
     @objc func openSettingsAction(_ sender: Any?) {
         openSettings()
+    }
+
+    @objc func openDiagnosticsAction(_ sender: Any?) {
+        openDiagnostics()
+    }
+
+    @objc func openReportAction(_ sender: Any?) {
+        openReport()
     }
 }

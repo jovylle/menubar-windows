@@ -8,8 +8,13 @@
 //   -mw.demoMenu <index>       pop up the right-click menu of that tab about a second after launch
 //   -mw.demoBackdrop YES       a plain dark blue backdrop window behind the strip (owned by this app)
 //   -mw.edgeBarEdges "(left,right,bottom)"   turn on edge bars; add -mw.edgeBarVisibility always to draw them at once
+//   -mw.demoLook <name>        apply a look preset at launch (classic, blackNotch, rounded, compact, amber, mono)
 //   -mw.openSettings YES       open Settings at launch (works without demo mode too)
 //   -mw.settingsPane <name>    appearance, tabs, displays, behaviour, general or about
+//   -mw.openDiagnostics YES    open the Diagnostics window at launch (works without demo mode too)
+//   -mw.openReport YES         open the Report a problem window at launch
+//   -mw.demoSupport YES        show the report window as if this build had an endpoint (it still sends nothing)
+//   -mw.demoReportText <text>  prefill the report window and open "Show what is sent" (demo mode only)
 //   -mw.showOnboarding YES     open the first-run guide at launch (works without demo mode too)
 //
 // Gotchas:
@@ -54,7 +59,13 @@ enum DemoMode {
     static var menuTabIndex: Int? { integer("mw.demoMenu") }
     static var showsBackdrop: Bool { arguments.bool(forKey: "mw.demoBackdrop") }
 
+    /// The look preset named by `-mw.demoLook`. Demo mode only, so a real run never changes its look this way.
+    static var look: LookPreset? { isOn ? arguments.string(forKey: "mw.demoLook").flatMap(LookPreset.init(rawValue:)) : nil }
     static var openSettingsAtLaunch: Bool { arguments.bool(forKey: "mw.openSettings") }
+    static var openReportAtLaunch: Bool { arguments.bool(forKey: "mw.openReport") }
+    static var reportText: String? { isOn ? arguments.string(forKey: "mw.demoReportText") : nil }
+    static var showsSupportSend: Bool { arguments.bool(forKey: "mw.demoSupport") }
+    static var openDiagnosticsAtLaunch: Bool { arguments.bool(forKey: "mw.openDiagnostics") }
     static var showOnboardingAtLaunch: Bool { arguments.bool(forKey: "mw.showOnboarding") }
 
     private static func integer(_ key: String) -> Int? {
