@@ -7,6 +7,7 @@
 //   -mw.demoActive <index>     which fake tab is focused (0-based, default 1)
 //   -mw.demoMenu <index>       pop up the right-click menu of that tab about a second after launch
 //   -mw.demoBackdrop YES       a plain dark blue backdrop window behind the strip (owned by this app)
+//   -mw.edgeBarEdges "(left,right,bottom)"   turn on edge bars; add -mw.edgeBarVisibility always to draw them at once
 //   -mw.openSettings YES       open Settings at launch (works without demo mode too)
 //   -mw.settingsPane <name>    appearance, tabs, displays, behaviour, general or about
 //   -mw.showOnboarding YES     open the first-run guide at launch (works without demo mode too)

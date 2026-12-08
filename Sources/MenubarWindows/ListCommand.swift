@@ -33,6 +33,11 @@ enum ListCommand {
         }
         let tracker = WindowOrderTracker()
         let pickerShowsNotchLabels = MenuBarGeometry.anyScreenHasNotch
+        let dock = DockPrefs.read()
+        let edgeNames = settings.edgeBarEdges.map(\.rawValue)
+        print("Edge bars: \(edgeNames.isEmpty ? "off" : edgeNames.joined(separator: ", ")), "
+            + "visibility \(settings.edgeBarVisibility.rawValue); "
+            + "Dock on the \(dock.edge.rawValue) edge, auto-hide \(dock.autoHide ? "on" : "off")")
 
         for (index, screen) in NSScreen.screens.enumerated() {
             let uuid = Displays.uuid(of: screen)
@@ -58,6 +63,8 @@ enum ListCommand {
                 print("  strip region: hidden (menu bar not reserved, full screen on this display, or no room)")
             }
 
+            printEdgeBars(on: screen, settings: settings, dock: dock)
+
             let onScreen = WindowProvider.windows(on: screen, in: windows)
             let byID = Dictionary(onScreen.map { ($0.windowID, $0) }, uniquingKeysWith: { first, _ in first })
             let ordered = tracker
@@ -67,6 +74,21 @@ enum ListCommand {
             for window in ordered {
                 print("    app=\"\(window.appName)\" title=\"\(window.title)\" label=\"\(window.label(settings.label))\" "
                     + "focused=\(window.isFocused) minimized=\(window.isMinimized) id=\(window.windowID) pid=\(window.pid)")
+            }
+        }
+    }
+
+    /// One line per enabled edge bar: its region, or why it is skipped.
+    private static func printEdgeBars(on screen: NSScreen, settings: Settings, dock: DockPrefs) {
+        guard !settings.edgeBarEdges.isEmpty else { return }
+        print("  visible frame: \(describe(screen.visibleFrame))")
+        for plan in EdgeBarPlan.make(edges: settings.edgeBarEdges, screen: screen, dock: dock) {
+            if let reason = plan.skipReason {
+                print("  edge bar \(plan.edge.rawValue): skipped, \(reason)")
+            } else if let region = plan.region {
+                print("  edge bar \(plan.edge.rawValue): region \(describe(region))")
+            } else {
+                print("  edge bar \(plan.edge.rawValue): no room on this display")
             }
         }
     }

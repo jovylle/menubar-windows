@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+- Optional window tab bars on the left, right and bottom screen edges (Settings, Displays, Edge bars). Off by
+  default. Side bars are icon-only columns, the bottom bar a row with labels. By default a bar appears when the
+  pointer rests on its edge and hides shortly after the pointer leaves; "Always visible" is the alternative.
+  Bars sit inside the visible frame, so they stay clear of the menu bar and a visible Dock. An edge where the
+  Dock is set to hide itself is skipped, and `--list` says so.
+
 ## 0.1.3 (2026-11-28)
 
 ### Added

@@ -18,6 +18,8 @@
 //   new setting needs one case in each switch, plus one entry in `SettingID`. The compiler enforces the
 //   switches. Reset assigns the published properties, so it goes through the same save and `didChange`
 //   path as a manual change. It never touches pinned apps or the manual drag order.
+// - Edge bars (left, right, bottom) are stored as a list of edge names in `mw.edgeBarEdges` and parsed by
+//   EdgeBarEdge, so unknown names are dropped. An empty list is the default and means the bars are off.
 
 import AppKit
 import Combine
@@ -100,13 +102,25 @@ enum StripAlignment: String, CaseIterable, Identifiable {
     }
 }
 
+enum EdgeBarVisibility: String, CaseIterable, Identifiable {
+    case hover
+    case always
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .hover: return "Reveal when the pointer rests at the edge"
+        case .always: return "Always visible"
+        }
+    }
+}
+
 /// Every setting that has its own reset control in Settings. Pinned apps are not here: they are a list the
 /// user built, not a preference with a default, so "Reset all" leaves them alone (each has its own Unpin).
 enum SettingID: CaseIterable {
     case order, label, shrinkWhenCrowded, maxTabs
     case theme, style, equalTabWidth, maxTabWidth, tabHeightPercent, indicator
     case useSystemAccent, customAccent, widthMode, stripWidth, alignment, coverAppleMenu
-    case showOnAllDisplays, disabledDisplays
+    case showOnAllDisplays, disabledDisplays, edgeBarEdges, edgeBarVisibility
     case hideWhenSingleWindow, hideInFullScreen, includeMinimized, ignoreSmallWindows, smallWindowSize
     case hideDurations, showSettingsOnReopen
 }
@@ -134,6 +148,8 @@ final class Settings: ObservableObject {
         static let maxTabs = 8
         static let showOnAllDisplays = true
         static let disabledDisplays: [String] = []
+        static let edgeBarEdges: [EdgeBarEdge] = []
+        static let edgeBarVisibility = EdgeBarVisibility.hover
         static let hideWhenSingleWindow = false
         static let hideInFullScreen = true
         static let includeMinimized = false
@@ -181,6 +197,12 @@ final class Settings: ObservableObject {
     /// Display UUIDs the user turned off. Only used when showOnAllDisplays is off.
     @Published var disabledDisplays: [String] { didSet { store.set(disabledDisplays, forKey: Key.disabledDisplays) } }
 
+    /// Screen edges that carry a window tab bar, besides the menu bar strip. Empty (the default) means off.
+    @Published var edgeBarEdges: [EdgeBarEdge] {
+        didSet { store.set(EdgeBarEdge.serialize(edgeBarEdges), forKey: Key.edgeBarEdges) }
+    }
+    @Published var edgeBarVisibility: EdgeBarVisibility { didSet { store.set(edgeBarVisibility.rawValue, forKey: Key.edgeBarVisibility) } }
+
     // Behaviour
     @Published var hideWhenSingleWindow: Bool { didSet { store.set(hideWhenSingleWindow, forKey: Key.hideSingle) } }
     @Published var hideInFullScreen: Bool { didSet { store.set(hideInFullScreen, forKey: Key.hideFullScreen) } }
@@ -213,6 +235,8 @@ final class Settings: ObservableObject {
         static let coverAppleMenu = "mw.coverAppleMenu"
         static let allDisplays = "mw.showOnAllDisplays"
         static let disabledDisplays = "mw.disabledDisplays"
+        static let edgeBarEdges = "mw.edgeBarEdges"
+        static let edgeBarVisibility = "mw.edgeBarVisibility"
         static let hideSingle = "mw.hideWhenSingleWindow"
         static let hideFullScreen = "mw.hideInFullScreen"
         static let includeMinimized = "mw.includeMinimized"
@@ -261,6 +285,9 @@ final class Settings: ObservableObject {
         coverAppleMenu = value(Key.coverAppleMenu, Defaults.coverAppleMenu)
         showOnAllDisplays = value(Key.allDisplays, Defaults.showOnAllDisplays)
         disabledDisplays = value(Key.disabledDisplays, Defaults.disabledDisplays)
+        let storedEdges: [String] = value(Key.edgeBarEdges, [])
+        edgeBarEdges = EdgeBarEdge.parse(storedEdges)
+        edgeBarVisibility = choice(Key.edgeBarVisibility, Defaults.edgeBarVisibility)
         hideWhenSingleWindow = value(Key.hideSingle, Defaults.hideWhenSingleWindow)
         hideInFullScreen = value(Key.hideFullScreen, Defaults.hideInFullScreen)
         includeMinimized = value(Key.includeMinimized, Defaults.includeMinimized)
@@ -316,6 +343,14 @@ final class Settings: ObservableObject {
         showOnAllDisplays || !disabledDisplays.contains(uuid)
     }
 
+    func isEdgeBarOn(_ edge: EdgeBarEdge) -> Bool { edgeBarEdges.contains(edge) }
+
+    func setEdgeBar(_ edge: EdgeBarEdge, on: Bool) {
+        var edges = Set(edgeBarEdges)
+        if on { edges.insert(edge) } else { edges.remove(edge) }
+        edgeBarEdges = EdgeBarEdge.allCases.filter { edges.contains($0) }
+    }
+
     func setDisplay(_ uuid: String, enabled: Bool) {
         var set = Set(disabledDisplays)
         if enabled { set.remove(uuid) } else { set.insert(uuid) }
@@ -353,6 +388,8 @@ final class Settings: ObservableObject {
         case .coverAppleMenu: return coverAppleMenu == Defaults.coverAppleMenu
         case .showOnAllDisplays: return showOnAllDisplays == Defaults.showOnAllDisplays
         case .disabledDisplays: return disabledDisplays == Defaults.disabledDisplays
+        case .edgeBarEdges: return edgeBarEdges == Defaults.edgeBarEdges
+        case .edgeBarVisibility: return edgeBarVisibility == Defaults.edgeBarVisibility
         case .hideWhenSingleWindow: return hideWhenSingleWindow == Defaults.hideWhenSingleWindow
         case .hideInFullScreen: return hideInFullScreen == Defaults.hideInFullScreen
         case .includeMinimized: return includeMinimized == Defaults.includeMinimized
@@ -385,6 +422,8 @@ final class Settings: ObservableObject {
         case .coverAppleMenu: coverAppleMenu = Defaults.coverAppleMenu
         case .showOnAllDisplays: showOnAllDisplays = Defaults.showOnAllDisplays
         case .disabledDisplays: disabledDisplays = Defaults.disabledDisplays
+        case .edgeBarEdges: edgeBarEdges = Defaults.edgeBarEdges
+        case .edgeBarVisibility: edgeBarVisibility = Defaults.edgeBarVisibility
         case .hideWhenSingleWindow: hideWhenSingleWindow = Defaults.hideWhenSingleWindow
         case .hideInFullScreen: hideInFullScreen = Defaults.hideInFullScreen
         case .includeMinimized: includeMinimized = Defaults.includeMinimized
