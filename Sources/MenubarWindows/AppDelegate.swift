@@ -25,6 +25,8 @@
 //   and raise into no-ops. Every demo branch checks DemoMode.isOn, so the normal path is unchanged.
 // - Full screen is per display. Each refresh reads the frontmost app's full-screen windows once, and each
 //   screen hides its strip only when one of them sits on that screen. The other displays keep their tabs.
+// - Edge bars (EdgeBarController) are refreshed at the end of every refresh() from the same window list and
+//   order as the strips. They are off by default (mw.edgeBarEdges is empty). Hide for… hides them too.
 // - Custom tab names (Rename Tab…) live in tabNames, in memory only, keyed by window ID. They are pruned with
 //   the order tracker and reset on restart. A name replaces the label only; the window title is unchanged.
 
@@ -56,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
     private var refreshCount = 0
     private var iconCache: [pid_t: NSImage] = [:]
     private var demoBackdrop: DemoBackdrop?
+    private let edgeBars = EdgeBarController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
@@ -67,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         default: break
         }
         trusted = DemoMode.isOn || AXIsProcessTrusted()
+        edgeBars.actions = self
         launchedTrusted = trusted
         DiagnosticsWindowController.provider = { [weak self] in self?.diagnosticsSnapshot() ?? DiagnosticsSnapshot() }
         if DemoMode.isOn {
@@ -157,6 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
 
     private func settingsChanged() {
         strips.forEach { $0.panel.content.invalidate() }
+        edgeBars.invalidate()
         refresh()
     }
 
@@ -183,6 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         if let until = hiddenUntil {
             if Date() < until {
                 strips.forEach { $0.panel.orderOut(nil) }
+                edgeBars.update(displays: [], suppressed: true, fullScreenFrames: [])
                 return
             }
             hiddenUntil = nil
@@ -253,6 +259,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
                 strip.panel.orderFrontRegardless()
             }
         }
+        refreshEdgeBars(windows: windows, fullScreenFrames: fullScreenFrames)
+    }
+
+    /// The edge bars (left, right, bottom) show the same windows in the same order as the menu bar strip
+    /// of the same display. The controller decides layout, placement and, in hover mode, visibility.
+    private func refreshEdgeBars(windows: [WindowInfo], fullScreenFrames: [CGRect?]) {
+        guard !settings.edgeBarEdges.isEmpty else {
+            edgeBars.update(displays: [], suppressed: false, fullScreenFrames: [])
+            return
+        }
+        let displays = strips.enumerated().map { index, strip -> EdgeBarController.Display in
+            var models: [PillModel] = []
+            if trusted {
+                let candidates = DemoMode.isOn
+                    ? (index == 0 ? windows : [])
+                    : WindowProvider.windows(on: strip.screen, in: windows)
+                let onScreen = orderedWindows(candidates)
+                if !(settings.hideWhenSingleWindow && onScreen.count <= 1) {
+                    models = onScreen.map(pillModel(for:))
+                }
+            }
+            return EdgeBarController.Display(screen: strip.screen, displayID: strip.displayID, models: models)
+        }
+        edgeBars.update(displays: displays, suppressed: false, fullScreenFrames: fullScreenFrames)
     }
 
     private func orderedWindows(_ windows: [WindowInfo]) -> [WindowInfo] {
@@ -329,6 +359,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, StripActions {
         guard nowTrusted != trusted else { return }
         trusted = nowTrusted
         strips.forEach { $0.panel.content.invalidate() }
+        edgeBars.invalidate()
         refresh()
         relaunchIfGrantArrived()
     }

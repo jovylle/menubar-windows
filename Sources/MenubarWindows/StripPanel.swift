@@ -18,6 +18,7 @@
 //   sliding frames, so the slot does not flicker at a boundary. The drop calls StripActions.moveTab.
 //   Overflow ("+N") and the permission pill are never dragged or drop targets.
 // - update() does not rebuild pills while a drag is running; the pill being dragged must stay in place.
+// - The right-click menu and the "+N" menu are built by TabMenu (shared with the edge bars).
 // - Rename Tab… and Reset Name are plain menu items. Neither touches hitTest, the layer fill or the mouse
 //   handlers, so left-click raise and drag are unchanged. Rename runs its prompt after the menu closes.
 //   The strip shows the new name on the next refresh (AppDelegate.renameTab).
@@ -124,7 +125,11 @@ final class StripContentView: NSView {
         var to: Int
     }
 
-    weak var actions: StripActions?
+    private let tabMenu = TabMenu()
+    var actions: StripActions? {
+        get { tabMenu.actions }
+        set { tabMenu.actions = newValue }
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -208,130 +213,14 @@ final class StripContentView: NSView {
     }
 
     private func contextMenu(for window: WindowInfo?) -> NSMenu {
-        let menu = NSMenu()
-        for seconds in actions?.hideDurations ?? Settings.Defaults.hideDurations {
-            menu.addItem(item("Hide for \(Self.describe(seconds: seconds))", #selector(hideRequested(_:)), tag: seconds))
-        }
-        if let window {
-            menu.addItem(.separator())
-            let pinned = actions?.isPinned(window) ?? false
-            let pin = item(pinned ? "Unpin \(window.appName)" : "Pin \(window.appName) to the front", #selector(pinRequested(_:)))
-            pin.representedObject = WindowBox(window)
-            menu.addItem(pin)
-            let rename = item("Rename Tab…", #selector(renameRequested(_:)))
-            rename.representedObject = WindowBox(window)
-            menu.addItem(rename)
-            if actions?.isRenamed(window) ?? false {
-                let reset = item("Reset Name", #selector(resetNameRequested(_:)))
-                reset.representedObject = WindowBox(window)
-                menu.addItem(reset)
-            }
-            let close = item("Close window", #selector(closeRequested(_:)))
-            close.representedObject = WindowBox(window)
-            menu.addItem(close)
-            if !window.isMinimized {
-                let minimize = item("Minimize window", #selector(minimizeRequested(_:)))
-                minimize.representedObject = WindowBox(window)
-                menu.addItem(minimize)
-            }
-        }
-        menu.addItem(.separator())
-        menu.addItem(item("Settings…", #selector(settingsRequested(_:))))
-        menu.addItem(item("Diagnostics…", #selector(diagnosticsRequested(_:))))
-        menu.addItem(item("Report a Problem…", #selector(reportRequested(_:))))
-        let quit = NSMenuItem(
-            title: "Quit \(AppInfo.displayName)",
-            action: #selector(NSApplication.terminate(_:)),
-            keyEquivalent: ""
-        )
-        quit.target = NSApp
-        menu.addItem(quit)
-        return menu
+        tabMenu.contextMenu(for: window, includeQuit: true)
     }
 
-    static func describe(seconds: Int) -> String {
-        if seconds >= 60, seconds % 60 == 0 {
-            let minutes = seconds / 60
-            return minutes == 1 ? "1 minute" : "\(minutes) minutes"
-        }
-        return seconds == 1 ? "1 second" : "\(seconds) seconds"
-    }
-
-    private func item(_ title: String, _ action: Selector, tag: Int = 0) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        item.target = self
-        item.tag = tag
-        return item
-    }
-
-    private final class WindowBox {
-        let window: WindowInfo
-        init(_ window: WindowInfo) { self.window = window }
-    }
-
-    @objc private func hideRequested(_ sender: NSMenuItem) {
-        actions?.hideStrips(for: TimeInterval(sender.tag))
-    }
-
-    @objc private func pinRequested(_ sender: NSMenuItem) {
-        guard let box = sender.representedObject as? WindowBox else { return }
-        actions?.togglePin(box.window)
-    }
-
-    @objc private func renameRequested(_ sender: NSMenuItem) {
-        guard let box = sender.representedObject as? WindowBox else { return }
-        // The prompt is modal. Show it once the menu has closed, not inside the menu's tracking loop.
-        DispatchQueue.main.async { [weak self] in self?.actions?.renameTab(box.window) }
-    }
-
-    @objc private func resetNameRequested(_ sender: NSMenuItem) {
-        guard let box = sender.representedObject as? WindowBox else { return }
-        actions?.resetTabName(box.window)
-    }
-
-    @objc private func closeRequested(_ sender: NSMenuItem) {
-        guard let box = sender.representedObject as? WindowBox else { return }
-        actions?.close(box.window)
-    }
-
-    @objc private func minimizeRequested(_ sender: NSMenuItem) {
-        guard let box = sender.representedObject as? WindowBox else { return }
-        actions?.minimize(box.window)
-    }
-
-    @objc private func settingsRequested(_ sender: NSMenuItem) {
-        actions?.openSettings()
-    }
-
-    @objc private func diagnosticsRequested(_ sender: NSMenuItem) {
-        actions?.openDiagnostics()
-    }
-
-    @objc private func reportRequested(_ sender: NSMenuItem) {
-        actions?.openReport()
-    }
+    static func describe(seconds: Int) -> String { TabMenu.describe(seconds: seconds) }
 
     /// The "+N" tab: a menu of the windows that did not get a tab.
     private func showOverflowMenu(from anchor: PillView) {
-        let menu = NSMenu()
-        for model in overflowModels {
-            let entry = NSMenuItem(title: model.accessibilityText, action: #selector(overflowChosen(_:)), keyEquivalent: "")
-            entry.target = self
-            entry.image = model.icon
-            entry.state = model.isActive ? .on : .off
-            entry.representedObject = ActionBox(model.action)
-            menu.addItem(entry)
-        }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: -2), in: anchor)
-    }
-
-    private final class ActionBox {
-        let action: () -> Void
-        init(_ action: @escaping () -> Void) { self.action = action }
-    }
-
-    @objc private func overflowChosen(_ sender: NSMenuItem) {
-        (sender.representedObject as? ActionBox)?.action()
+        tabMenu.overflowMenu(overflowModels).popUp(positioning: nil, at: NSPoint(x: 0, y: -2), in: anchor)
     }
 
     // MARK: Content

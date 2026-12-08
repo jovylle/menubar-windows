@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Added
+- Optional window tab bars on the left, right and bottom screen edges (Settings, Displays, Edge bars). Off by
+  default. Side bars are icon-only columns, the bottom bar a row with labels. By default a bar appears when the
+  pointer rests on its edge and hides shortly after the pointer leaves; "Always visible" is the alternative.
+  Bars sit inside the visible frame, so they stay clear of the menu bar and a visible Dock. An edge where the
+  Dock is set to hide itself is skipped, and `--list` says so.
 - Report a problem (app menu, strip right-click menu, Diagnostics window): one note, an optional email and an
   Include diagnostics checkbox, with "Show what is sent" printing the exact JSON. Send posts to the owner's
   support desk when the build has an address (`MW_SUPPORT_URL` and `MW_SUPPORT_KEY` at build time); other

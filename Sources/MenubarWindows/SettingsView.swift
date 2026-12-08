@@ -10,6 +10,8 @@
 // - Hide durations are typed as text ("10, 30, 60") and only saved when they parse.
 // - `-mw.settingsPane <name>` picks the first pane (SettingsPane raw values). Demo mode shows invented
 //   displays and pinned app names (DemoMode), never the real ones.
+// - Edge bars (left, right, bottom) are chosen on the Displays pane. Their text and the skip rule for an
+//   auto-hidden Dock are explained there, not hidden in the docs.
 // - Each setting control is wrapped in `Resettable`: a reset arrow that calls Settings.reset and is
 //   disabled at the default. The defaults come only from Settings.swift, never from this file. Pinned
 //   apps have no reset arrow (they have Unpin) and launch at login is system state, not a setting.
@@ -490,6 +492,31 @@ private struct DisplaysPane: View {
                 Resettable(settings, .disabledDisplays) {
                     Text("Connected displays")
                 }
+            }
+            Section {
+                Resettable(settings, .edgeBarEdges) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(EdgeBarEdge.allCases, id: \.self) { edge in
+                            Toggle(edge.title, isOn: Binding(
+                                get: { settings.isEdgeBarOn(edge) },
+                                set: { settings.setEdgeBar(edge, on: $0) }
+                            ))
+                        }
+                    }
+                }
+                Help("Adds a bar of window tabs along the chosen screen edges, besides the menu bar strip. "
+                    + "Side bars show icons only; the window name is the tooltip. Each display shows its own windows.")
+                Resettable(settings, .edgeBarVisibility) {
+                    Picker("Show the bars", selection: $settings.edgeBarVisibility) {
+                        ForEach(EdgeBarVisibility.allCases) { Text($0.title).tag($0) }
+                    }
+                }
+                Help("Reveal: rest the pointer on the edge for a moment and the bar slides in; it hides again "
+                    + "shortly after the pointer leaves. Always visible covers the outer part of windows at that edge.")
+                Help("An edge is skipped when the Dock is set to hide itself there, because the Dock reveals "
+                    + "at that edge. Run the app with --list to see which edges are skipped.")
+            } header: {
+                Text("Edge bars")
             }
         }
         .formStyle(.grouped)
